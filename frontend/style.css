@@ -1,0 +1,9 @@
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f2f4f7; font: 16px system-ui, sans-serif; color: #172033; }
+.panel { width: min(560px, calc(100% - 40px)); padding: 28px; background: white; border-radius: 14px; box-shadow: 0 8px 30px #17203318; }
+h1 { margin-top: 0; font-size: 1.6rem; }
+input, button { display: block; margin-top: 14px; }
+button { border: 0; border-radius: 8px; padding: 11px 18px; background: #1d4ed8; color: white; cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; }
+.progress { height: 12px; margin-top: 20px; background: #e5e7eb; border-radius: 20px; overflow: hidden; }
+#progressBar { width: 0; height: 100%; background: #16a34a; transition: width .15s; }
+.muted { color: #667085; font-size: .92rem; }

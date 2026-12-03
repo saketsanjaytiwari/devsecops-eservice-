@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secure File Transfer E-Service</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="panel">
+    <h1>Secure File Transfer E-Service</h1>
+    <p class="muted">Prototype for resumable chunk-based file transfer.</p>
+    <label for="fileInput">Choose a file</label>
+    <input id="fileInput" type="file">
+    <button id="uploadButton">Upload file</button>
+    <div class="progress"><div id="progressBar"></div></div>
+    <p id="status" role="status">Ready</p>
+    <p class="muted">API health: <a id="healthLink" href="http://localhost:8080/health" target="_blank" rel="noreferrer">localhost:8080/health</a></p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
