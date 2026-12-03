@@ -42,4 +42,5 @@ jobs:
 
       - name: Scan Go dependencies and code
         working-directory: backend
-        run: "$(go env GOPATH)/bin/govulncheck" ./...
+                run: |
+          "$(go env GOPATH)/bin/govulncheck" ./...
