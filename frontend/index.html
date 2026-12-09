@@ -3,20 +3,138 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f9fc">
   <title>Secure File Transfer E-Service</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="panel">
-    <h1>Secure File Transfer E-Service</h1>
-    <p class="muted">Prototype for resumable chunk-based file transfer.</p>
-    <label for="fileInput">Choose a file</label>
-    <input id="fileInput" type="file">
-    <button id="uploadButton">Upload file</button>
-    <div class="progress"><div id="progressBar"></div></div>
-    <p id="status" role="status">Ready</p>
-    <p class="muted">API health: <a id="healthLink" href="http://localhost:8080/health" target="_blank" rel="noreferrer">localhost:8080/health</a></p>
-  </main>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Secure File Transfer home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M7.5 18.5H6a4 4 0 0 1-.4-7.98A6.5 6.5 0 0 1 18.2 9a4.8 4.8 0 0 1-.2 9.5h-1.5M12 21V11m0 0-3.5 3.5M12 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span>Secure Transfer</span>
+      </a>
+      <div class="topbar-right">
+        <span class="environment-label">LOCAL PROTOTYPE</span>
+        <span class="api-indicator"><span class="status-dot" aria-hidden="true"></span> API endpoint</span>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="page-heading">
+        <div>
+          <p class="eyebrow">FILE TRANSFER WORKSPACE</p>
+          <h1>Transfer your files</h1>
+          <p class="intro">Upload large files in smaller chunks and continue an interrupted transfer from the same browser.</p>
+        </div>
+        <div class="heading-note">
+          <span class="note-icon" aria-hidden="true">✓</span>
+          <span>Chunk-based transfer<br><strong>10 MiB per chunk</strong></span>
+        </div>
+      </section>
+
+      <div class="workspace-grid">
+        <section class="primary-column" aria-label="File upload">
+          <div class="card upload-card">
+            <div class="card-heading">
+              <div>
+                <h2>Upload a file</h2>
+                <p>Select a file from your device or drop it below.</p>
+              </div>
+              <span class="step-label">01 / UPLOAD</span>
+            </div>
+
+            <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Choose a file or drag and drop it here">
+              <input id="fileInput" type="file" hidden>
+              <div class="upload-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v3A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <h3>Drag and drop your file here</h3>
+              <p>or</p>
+              <button id="browseButton" class="button button-secondary" type="button">Browse files</button>
+              <span class="drop-hint">Choose one file to start the transfer</span>
+            </div>
+
+            <div id="selectedFile" class="selected-file" hidden>
+              <div class="file-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M6.5 3.75h7l4 4v12.5H6.5zM13.5 3.75v4h4M9 13h6M9 16.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div class="file-details">
+                <strong id="fileName">No file selected</strong>
+                <span id="fileSize">—</span>
+              </div>
+              <button id="removeFileButton" class="icon-button" type="button" aria-label="Remove selected file" title="Remove file">×</button>
+            </div>
+
+            <div class="upload-actions">
+              <p class="privacy-note"><span aria-hidden="true">ⓘ</span> Keep this browser open while the upload is running.</p>
+              <button id="uploadButton" class="button button-primary" type="button" disabled>
+                <span>Start upload</span><span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card progress-card">
+            <div class="card-heading progress-heading">
+              <div>
+                <h2>Transfer progress</h2>
+                <p id="status" role="status" aria-live="polite">Waiting for a file</p>
+              </div>
+              <span id="progressPercent" class="progress-percent">0%</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+              <div id="progressBar" class="progress-fill"></div>
+            </div>
+            <div class="progress-meta">
+              <span id="progressDetail">No active transfer</span>
+              <span id="chunkDetail">10 MiB chunks</span>
+            </div>
+            <div id="downloadArea" class="download-area" hidden></div>
+          </div>
+        </section>
+
+        <aside class="side-column">
+          <section class="card info-card">
+            <div class="side-card-title">
+              <span class="side-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 20 7v5.5c0 4.5-3.1 7.2-8 8.5-4.9-1.3-8-4-8-8.5V7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8.5 12 2.2 2.2 4.8-4.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <h2>Transfer details</h2>
+            </div>
+            <div class="detail-row"><span>Transfer method</span><strong>Chunked upload</strong></div>
+            <div class="detail-row"><span>Chunk size</span><strong>10 MiB</strong></div>
+            <div class="detail-row"><span>Resume identifier</span><strong>Browser stored</strong></div>
+            <div class="detail-row"><span>Selected file</span><strong id="detailFileName">None</strong></div>
+          </section>
+
+          <section class="card info-card connection-card">
+            <div class="side-card-title">
+              <span class="side-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4.5" width="17" height="12" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 20h8M12 16.5V20M7.5 9.5h2m2.5 0h4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </span>
+              <h2>Backend connection</h2>
+            </div>
+            <div class="connection-status"><span class="status-dot" aria-hidden="true"></span><strong>Configured endpoint</strong></div>
+            <p class="endpoint-label">API base URL</p>
+            <a id="healthLink" class="endpoint-link" href="http://localhost:8080/health" target="_blank" rel="noreferrer">http://localhost:8080/health</a>
+            <p class="connection-help">Open the health endpoint to check whether the local Go server is responding.</p>
+          </section>
+
+          <div class="help-note">
+            <strong>Need to know</strong>
+            <p>After all chunks are received, the service requests the backend to merge them into the completed file.</p>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="page-footer">
+        <span>Secure File Transfer E-Service</span>
+        <span>Development prototype</span>
+      </footer>
+    </main>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>

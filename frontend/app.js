@@ -2,12 +2,74 @@ const API_BASE = "http://localhost:8080";
 const CHUNK_SIZE = 10 * 1024 * 1024;
 
 const fileInput = document.getElementById("fileInput");
+const browseButton = document.getElementById("browseButton");
+const dropZone = document.getElementById("dropZone");
+const selectedFilePanel = document.getElementById("selectedFile");
+const fileNameText = document.getElementById("fileName");
+const fileSizeText = document.getElementById("fileSize");
+const detailFileName = document.getElementById("detailFileName");
+const removeFileButton = document.getElementById("removeFileButton");
 const uploadButton = document.getElementById("uploadButton");
 const progressBar = document.getElementById("progressBar");
+const progressTrack = document.getElementById("progressTrack");
+const progressPercent = document.getElementById("progressPercent");
+const progressDetail = document.getElementById("progressDetail");
+const chunkDetail = document.getElementById("chunkDetail");
 const statusText = document.getElementById("status");
+const downloadArea = document.getElementById("downloadArea");
+
+let selectedFile = null;
+
+function formatBytes(bytes) {
+  if (bytes === 0) return "0 Bytes";
+  const units = ["Bytes", "KB", "MB", "GB", "TB"];
+  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  return `${(bytes / Math.pow(1024, index)).toFixed(index === 0 ? 0 : 2)} ${units[index]}`;
+}
 
 function setStatus(message) {
   statusText.textContent = message;
+}
+
+function setProgress(percent, detail) {
+  const safePercent = Math.max(0, Math.min(100, percent));
+  progressBar.style.width = `${safePercent}%`;
+  progressPercent.textContent = `${Math.round(safePercent)}%`;
+  progressTrack.setAttribute("aria-valuenow", String(Math.round(safePercent)));
+  if (detail) progressDetail.textContent = detail;
+}
+
+function showSelectedFile(file) {
+  selectedFile = file;
+  fileNameText.textContent = file.name;
+  fileSizeText.textContent = formatBytes(file.size);
+  detailFileName.textContent = file.name;
+  selectedFilePanel.hidden = false;
+  uploadButton.disabled = false;
+  downloadArea.hidden = true;
+  setProgress(0, `${formatBytes(file.size)} selected`);
+  chunkDetail.textContent = `${Math.max(1, Math.ceil(file.size / CHUNK_SIZE))} chunks · 10 MiB each`;
+  setStatus("File ready to upload");
+}
+
+function clearSelectedFile() {
+  selectedFile = null;
+  fileInput.value = "";
+  selectedFilePanel.hidden = true;
+  fileNameText.textContent = "No file selected";
+  fileSizeText.textContent = "—";
+  detailFileName.textContent = "None";
+  uploadButton.disabled = true;
+  downloadArea.hidden = true;
+  setProgress(0, "No active transfer");
+  chunkDetail.textContent = "10 MiB chunks";
+  setStatus("Waiting for a file");
+}
+
+function acceptFiles(fileList) {
+  const file = fileList && fileList[0];
+  if (!file) return;
+  showSelectedFile(file);
 }
 
 async function uploadFile(file) {
@@ -25,8 +87,13 @@ async function uploadFile(file) {
   );
   if (!statusResponse.ok) throw new Error("Could not retrieve upload status");
   const completedCount = Number(await statusResponse.text()) || 0;
+  const startingCount = Math.min(completedCount, totalChunks);
 
-  for (let index = completedCount; index < totalChunks; index++) {
+  if (startingCount > 0) {
+    setProgress((startingCount / totalChunks) * 100, `${startingCount} of ${totalChunks} chunks already recorded`);
+  }
+
+  for (let index = startingCount; index < totalChunks; index++) {
     const chunk = file.slice(index * CHUNK_SIZE, Math.min((index + 1) * CHUNK_SIZE, file.size));
     const data = new FormData();
     data.append("chunk", chunk);
@@ -37,10 +104,13 @@ async function uploadFile(file) {
 
     const response = await fetch(`${API_BASE}/upload-chunk`, { method: "POST", body: data });
     if (!response.ok) throw new Error(await response.text());
-    progressBar.style.width = `${Math.floor(((index + 1) / totalChunks) * 100)}%`;
-    setStatus(`Uploading ${file.name}: ${index + 1}/${totalChunks} chunks`);
+
+    const completed = index + 1;
+    setProgress((completed / totalChunks) * 100, `${formatBytes(Math.min(completed * CHUNK_SIZE, file.size))} of ${formatBytes(file.size)} transferred`);
+    setStatus(`Uploading · chunk ${completed} of ${totalChunks}`);
   }
 
+  setStatus("Finalising file on the server…");
   const mergeData = new FormData();
   mergeData.append("uploadId", uploadId);
   mergeData.append("filename", file.name);
@@ -49,28 +119,64 @@ async function uploadFile(file) {
   if (!mergeResponse.ok) throw new Error(await mergeResponse.text());
 
   localStorage.removeItem(key);
-  setStatus(`Upload complete: ${file.name}`);
+  setProgress(100, `${formatBytes(file.size)} transferred`);
+  setStatus("Upload completed successfully");
   return uploadId;
 }
 
+browseButton.addEventListener("click", () => fileInput.click());
+dropZone.addEventListener("click", (event) => {
+  if (event.target.closest("button")) return;
+  fileInput.click();
+});
+dropZone.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    fileInput.click();
+  }
+});
+fileInput.addEventListener("change", () => acceptFiles(fileInput.files));
+removeFileButton.addEventListener("click", clearSelectedFile);
+
+["dragenter", "dragover"].forEach((eventName) => {
+  dropZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    dropZone.classList.add("drag-over");
+  });
+});
+["dragleave", "drop"].forEach((eventName) => {
+  dropZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    dropZone.classList.remove("drag-over");
+  });
+});
+dropZone.addEventListener("drop", (event) => acceptFiles(event.dataTransfer.files));
+
 uploadButton.addEventListener("click", async () => {
-  const file = fileInput.files[0];
-  if (!file) {
+  if (!selectedFile) {
     setStatus("Choose a file first.");
     return;
   }
+
   uploadButton.disabled = true;
-  progressBar.style.width = "0%";
+  browseButton.disabled = true;
+  removeFileButton.disabled = true;
+  downloadArea.hidden = true;
+  setProgress(0, "Preparing transfer…");
+
   try {
-    const uploadId = await uploadFile(file);
+    const uploadId = await uploadFile(selectedFile);
     const link = document.createElement("a");
     link.href = `${API_BASE}/download?uploadId=${encodeURIComponent(uploadId)}`;
-    link.textContent = "Download uploaded file";
+    link.textContent = "Download completed file";
     link.rel = "noreferrer";
-    statusText.append(" — ", link);
+    downloadArea.replaceChildren(document.createTextNode("Your file is ready. "), link);
+    downloadArea.hidden = false;
   } catch (error) {
     setStatus(`Upload failed: ${error.message}`);
   } finally {
     uploadButton.disabled = false;
+    browseButton.disabled = false;
+    removeFileButton.disabled = false;
   }
 });
