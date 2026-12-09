@@ -176,13 +176,16 @@ func mergeFile(w http.ResponseWriter, r *http.Request) {
 		respond(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
-	if err := r.ParseForm(); err != nil {
+
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
 		respond(w, http.StatusBadRequest, "Invalid form")
 		return
 	}
+
 	id := r.FormValue("uploadId")
 	filename, err := safeFilename(r.FormValue("filename"))
 	total, parseErr := strconv.Atoi(r.FormValue("totalChunks"))
+
 	if err != nil || !validUploadID(id) || parseErr != nil || total < 1 || total > maxChunks {
 		respond(w, http.StatusBadRequest, "Invalid merge request")
 		return
@@ -193,6 +196,7 @@ func mergeFile(w http.ResponseWriter, r *http.Request) {
 		respond(w, http.StatusBadRequest, "Upload metadata does not match")
 		return
 	}
+
 	var count int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM uploaded_chunks WHERE upload_id = ?`, id).Scan(&count); err != nil || count != total {
 		respond(w, http.StatusConflict, "Not all chunks have been uploaded")
@@ -203,13 +207,16 @@ func mergeFile(w http.ResponseWriter, r *http.Request) {
 		respond(w, http.StatusInternalServerError, "Could not create storage directory")
 		return
 	}
+
 	finalPath := filepath.Join("data", "uploads", id+"_"+filename)
 	tmpPath := finalPath + ".tmp"
+
 	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if err != nil {
 		respond(w, http.StatusInternalServerError, "Could not create output file")
 		return
 	}
+
 	for i := 0; i < total; i++ {
 		partPath := filepath.Join("data", "chunks", id, fmt.Sprintf("%d.part", i))
 		part, openErr := os.Open(partPath)
@@ -219,6 +226,7 @@ func mergeFile(w http.ResponseWriter, r *http.Request) {
 			respond(w, http.StatusConflict, "A required chunk is missing")
 			return
 		}
+
 		_, copyErr := io.Copy(out, part)
 		_ = part.Close()
 		if copyErr != nil {
@@ -228,20 +236,24 @@ func mergeFile(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+
 	if err := out.Close(); err != nil {
 		_ = os.Remove(tmpPath)
 		respond(w, http.StatusInternalServerError, "Could not finalise file")
 		return
 	}
+
 	if err := os.Rename(tmpPath, finalPath); err != nil {
 		respond(w, http.StatusInternalServerError, "Could not finalise file")
 		return
 	}
+
 	_, err = db.Exec(`UPDATE uploads SET status='completed' WHERE upload_id=?`, id)
 	if err != nil {
 		respond(w, http.StatusInternalServerError, "File stored but status update failed")
 		return
 	}
+
 	_ = os.RemoveAll(filepath.Join("data", "chunks", id))
 	respond(w, http.StatusOK, "File merged successfully")
 }
