@@ -58,7 +58,11 @@ jobs:
         working-directory: backend
         run: govulncheck ./...
 
-      - name: Run SAST security scan
+       - name: Run SAST security scan
         working-directory: backend
         run: gosec -no-fail ./...
 
+      - name: Scan repository for exposed secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
