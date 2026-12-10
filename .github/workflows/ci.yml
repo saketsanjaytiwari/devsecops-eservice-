@@ -22,7 +22,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version: '1.26.11'
           cache-dependency-path: backend/go.sum
 
       - name: Verify Go formatting
@@ -61,3 +61,4 @@ jobs:
       - name: Run SAST security scan
         working-directory: backend
         run: gosec -no-fail ./...
+
