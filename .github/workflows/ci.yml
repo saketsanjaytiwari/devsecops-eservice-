@@ -58,7 +58,7 @@ jobs:
         working-directory: backend
         run: govulncheck ./...
 
-       - name: Run SAST security scan
+      - name: Run SAST security scan
         working-directory: backend
         run: gosec -no-fail ./...
 
