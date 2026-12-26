@@ -105,6 +105,18 @@ func uploadChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A completed upload is final: its ID cannot be reused to change the record.
+	var status string
+	err = db.QueryRow(`SELECT status FROM uploads WHERE upload_id = ?`, uploadID).Scan(&status)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		respond(w, http.StatusInternalServerError, "Could not read upload status")
+		return
+	}
+	if status == "completed" {
+		respond(w, http.StatusConflict, "Upload is already completed")
+		return
+	}
+
 	file, _, err := r.FormFile("chunk")
 	if err != nil {
 		respond(w, http.StatusBadRequest, "Chunk is missing")

@@ -1,4 +1,6 @@
-const API_BASE = "http://localhost:8080";
+// Local development calls the API on port 8080; a deployment serves both from one origin.
+const IS_LOCAL = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const API_BASE = IS_LOCAL ? "http://localhost:8080" : window.location.origin;
 const CHUNK_SIZE = 10 * 1024 * 1024;
 
 const fileInput = document.getElementById("fileInput");
@@ -19,6 +21,14 @@ const statusText = document.getElementById("status");
 const downloadArea = document.getElementById("downloadArea");
 
 let selectedFile = null;
+
+if (!IS_LOCAL) {
+  const healthLink = document.getElementById("healthLink");
+  healthLink.href = `${API_BASE}/health`;
+  healthLink.textContent = healthLink.href;
+  document.querySelector(".environment-label").textContent = "CLOUD PROTOTYPE";
+  document.querySelector(".connection-help").textContent = "Open the health endpoint to check whether the Go server is responding.";
+}
 
 function formatBytes(bytes) {
   if (bytes === 0) return "0 Bytes";

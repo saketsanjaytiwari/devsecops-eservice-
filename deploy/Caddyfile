@@ -1,0 +1,27 @@
+# HTTPS certificates are obtained and renewed automatically for SITE_ADDRESS.
+{$SITE_ADDRESS} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+	}
+
+	# Everything except the health check needs a username and password.
+	@protected not path /health
+	basic_auth @protected {
+		{$APP_USER} {$APP_PASSWORD_HASH}
+	}
+
+	@api path /health /upload-chunk /upload-status /merge-file /download
+	handle @api {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+		file_server
+	}
+
+	log
+}

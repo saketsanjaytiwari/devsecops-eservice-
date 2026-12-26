@@ -1,0 +1,56 @@
+# Single-VM cloud deployment. Only Caddy is reachable from the internet.
+name: eservice
+
+services:
+  database:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--performance-schema=OFF", "--innodb-buffer-pool-size=64M"]
+    environment:
+      MYSQL_DATABASE: eservice
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ../backend/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "appuser", "-p${MYSQL_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      DATABASE_DSN: "appuser:${MYSQL_PASSWORD}@tcp(database:3306)/eservice?parseTime=true"
+      PORT: "8080"
+      CORS_ORIGIN: "https://${SITE_ADDRESS}"
+    depends_on:
+      database:
+        condition: service_healthy
+    volumes:
+      - upload_data:/app/data
+
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+      APP_USER: ${APP_USER}
+      APP_PASSWORD_HASH: ${APP_PASSWORD_HASH}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../frontend:/srv:ro
+      - caddy_data:/data
+    depends_on:
+      - api
+
+volumes:
+  mysql_data:
+  upload_data:
+  caddy_data:
