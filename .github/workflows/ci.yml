@@ -76,7 +76,7 @@ jobs:
 
       - name: Run SAST security scan
         working-directory: backend
-        run: gosec -no-fail ./...
+        run: gosec ./...
 
       - name: Scan repository for exposed secrets
         uses: gitleaks/gitleaks-action@v2

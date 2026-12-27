@@ -82,7 +82,7 @@ func uploadChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxChunkBytes+(1<<20))
-	if err := r.ParseMultipartForm(maxChunkBytes); err != nil {
+	if err := r.ParseMultipartForm(maxChunkBytes); err != nil { // #nosec G120 -- body is capped by MaxBytesReader above
 		respond(w, http.StatusBadRequest, "Invalid or oversized multipart request")
 		return
 	}
@@ -124,13 +124,13 @@ func uploadChunk(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	if err := os.MkdirAll(filepath.Join("data", "chunks", uploadID), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join("data", "chunks", uploadID), 0700); err != nil { // #nosec G703 -- path parts are validated by validUploadID and safeFilename
 		respond(w, http.StatusInternalServerError, "Could not create upload directory")
 		return
 	}
 	chunkPath := filepath.Join("data", "chunks", uploadID, fmt.Sprintf("%d.part", chunkIndex))
 	tmpPath := chunkPath + ".tmp"
-	dst, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	dst, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600) // #nosec G304 G703 -- path parts are validated by validUploadID and safeFilename
 	if err != nil {
 		respond(w, http.StatusInternalServerError, "Could not store chunk")
 		return
@@ -138,11 +138,11 @@ func uploadChunk(w http.ResponseWriter, r *http.Request) {
 	written, copyErr := io.Copy(dst, io.LimitReader(file, maxChunkBytes+1))
 	closeErr := dst.Close()
 	if copyErr != nil || closeErr != nil || written > maxChunkBytes {
-		_ = os.Remove(tmpPath)
+		_ = os.Remove(tmpPath) // #nosec G703 -- path parts are validated by validUploadID and safeFilename
 		respond(w, http.StatusBadRequest, "Chunk could not be stored or exceeds 10 MiB")
 		return
 	}
-	if err := os.Rename(tmpPath, chunkPath); err != nil {
+	if err := os.Rename(tmpPath, chunkPath); err != nil { // #nosec G703 -- path parts are validated by validUploadID and safeFilename
 		respond(w, http.StatusInternalServerError, "Could not finalise chunk")
 		return
 	}
@@ -157,7 +157,7 @@ func uploadChunk(w http.ResponseWriter, r *http.Request) {
 			uploadID, chunkIndex)
 	}
 	if err != nil {
-		log.Printf("database write failed for upload %s: %v", uploadID, err)
+		log.Printf("database write failed for upload %s: %v", uploadID, err) // #nosec G706 -- only a validated upload ID or the server port and errors are logged
 		respond(w, http.StatusInternalServerError, "Could not update upload status")
 		return
 	}
@@ -189,7 +189,8 @@ func mergeFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := r.ParseMultipartForm(10 << 20); err != nil {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20) // a merge request carries only short fields
+	if err := r.ParseMultipartForm(10 << 20); err != nil { // #nosec G120 -- body is capped on the line above
 		respond(w, http.StatusBadRequest, "Invalid form")
 		return
 	}
@@ -223,7 +224,7 @@ func mergeFile(w http.ResponseWriter, r *http.Request) {
 	finalPath := filepath.Join("data", "uploads", id+"_"+filename)
 	tmpPath := finalPath + ".tmp"
 
-	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600) // #nosec G304 G703 -- path parts are validated by validUploadID and safeFilename
 	if err != nil {
 		respond(w, http.StatusInternalServerError, "Could not create output file")
 		return
@@ -231,10 +232,10 @@ func mergeFile(w http.ResponseWriter, r *http.Request) {
 
 	for i := 0; i < total; i++ {
 		partPath := filepath.Join("data", "chunks", id, fmt.Sprintf("%d.part", i))
-		part, openErr := os.Open(partPath)
+		part, openErr := os.Open(partPath) // #nosec G304 G703 -- path parts are validated by validUploadID and safeFilename
 		if openErr != nil {
 			_ = out.Close()
-			_ = os.Remove(tmpPath)
+			_ = os.Remove(tmpPath) // #nosec G703 -- path parts are validated by validUploadID and safeFilename
 			respond(w, http.StatusConflict, "A required chunk is missing")
 			return
 		}
@@ -243,19 +244,19 @@ func mergeFile(w http.ResponseWriter, r *http.Request) {
 		_ = part.Close()
 		if copyErr != nil {
 			_ = out.Close()
-			_ = os.Remove(tmpPath)
+			_ = os.Remove(tmpPath) // #nosec G703 -- path parts are validated by validUploadID and safeFilename
 			respond(w, http.StatusInternalServerError, "Could not merge file")
 			return
 		}
 	}
 
 	if err := out.Close(); err != nil {
-		_ = os.Remove(tmpPath)
+		_ = os.Remove(tmpPath) // #nosec G703 -- path parts are validated by validUploadID and safeFilename
 		respond(w, http.StatusInternalServerError, "Could not finalise file")
 		return
 	}
 
-	if err := os.Rename(tmpPath, finalPath); err != nil {
+	if err := os.Rename(tmpPath, finalPath); err != nil { // #nosec G703 -- path parts are validated by validUploadID and safeFilename
 		respond(w, http.StatusInternalServerError, "Could not finalise file")
 		return
 	}
@@ -266,7 +267,7 @@ func mergeFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = os.RemoveAll(filepath.Join("data", "chunks", id))
+	_ = os.RemoveAll(filepath.Join("data", "chunks", id)) // #nosec G703 -- path parts are validated by validUploadID and safeFilename
 	respond(w, http.StatusOK, "File merged successfully")
 }
 
@@ -287,7 +288,7 @@ func downloadFile(w http.ResponseWriter, r *http.Request) {
 	}
 	path := filepath.Join("data", "uploads", id+"_"+filename)
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
-	http.ServeFile(w, r, path)
+	http.ServeFile(w, r, path) // #nosec G703 -- path parts are validated by validUploadID and safeFilename
 }
 
 func main() {
@@ -327,6 +328,6 @@ func main() {
 		Handler:           cors(rateLimit(newLimiter(10, 30), mux)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	log.Printf("API listening on :%s", port)
+	log.Printf("API listening on :%s", port) // #nosec G706 -- only a validated upload ID or the server port and errors are logged
 	log.Fatal(server.ListenAndServe())
 }
