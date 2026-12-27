@@ -189,7 +189,7 @@ func mergeFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20) // a merge request carries only short fields
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)         // a merge request carries only short fields
 	if err := r.ParseMultipartForm(10 << 20); err != nil { // #nosec G120 -- body is capped on the line above
 		respond(w, http.StatusBadRequest, "Invalid form")
 		return
