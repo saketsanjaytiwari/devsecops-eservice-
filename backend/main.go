@@ -324,7 +324,7 @@ func main() {
 	}
 	server := &http.Server{
 		Addr:              ":" + port,
-		Handler:           cors(mux),
+		Handler:           cors(rateLimit(newLimiter(10, 30), mux)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	log.Printf("API listening on :%s", port)

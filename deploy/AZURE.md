@@ -47,4 +47,4 @@ Disks and a static public IP can still cost a little while the VM is stopped.
 
 ## Limits of this deployment
 
-One VM, one shared login, files on the VM's disk, no rate limiting, malware scanning or backups.
+One VM, one shared login, files on the VM's disk, rate limiting on API requests only (not on login attempts), malware scanning or backups.

@@ -26,6 +26,7 @@ services:
     environment:
       DATABASE_DSN: "appuser:${MYSQL_PASSWORD}@tcp(database:3306)/eservice?parseTime=true"
       PORT: "8080"
+      TRUST_PROXY: "true"
       CORS_ORIGIN: "https://${SITE_ADDRESS}"
     depends_on:
       database:
