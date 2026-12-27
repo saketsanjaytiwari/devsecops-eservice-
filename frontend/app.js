@@ -1,5 +1,6 @@
 // Local development calls the API on port 8080; a deployment serves both from one origin.
-const IS_LOCAL = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const IS_LOCAL = ["localhost", "127.0.0.1"].includes(window.location.hostname)
+  && window.location.port === "5500";
 const API_BASE = IS_LOCAL ? "http://localhost:8080" : window.location.origin;
 const CHUNK_SIZE = 10 * 1024 * 1024;
 
